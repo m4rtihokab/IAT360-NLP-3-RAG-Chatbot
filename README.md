@@ -8,7 +8,9 @@
 
 ## Architecture & Approach
 
-- **Base Model:** [Meta-Llama-3-8B-Instruct](https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct) (Meta, 2024; 8B parameters, Meta Llama 3 Community License, gated access requested). Because its pretrained knowledge cuts off at March 2023 and it cannot cite sources natively, all answers are grounded strictly in retrieved 10-K report passages.
+- **Base Model:** [Qwen2.5-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct) (Qwen, 2024; 3B parameters).
+  - **Model Switch Rationale:** We originally planned to use `Meta-Llama-3-8B-Instruct`, but in `float16` precision an 8B-parameter model requires ~16 GB of VRAM—exceeding the 15 GB limit of a free T4 GPU and causing severely slow response times. Switching to the smaller 3B-parameter `Qwen2.5-3B-Instruct` keeps inference fast and reliable within our hardware constraints.
+  - Because the model cannot cite sources natively and has a fixed pretrained knowledge cutoff, all answers are grounded strictly in retrieved 10-K report passages.
 - **Time-Aware, Metadata-Filtered Retrieval:**
   - **Passage-Level Search:** Searches raw 10-K report text rather than Q&A pairs, ensuring the model reasons over source documents instead of looking up pre-written answers.
   - **Company & Year Pre-Filtering:** Extracts the company (ticker) and fiscal year from the user's query, filters the knowledge base to that specific company and year, and then runs similarity search.
@@ -32,7 +34,7 @@
 
 ## Pipeline
 
-1. **Baseline Testing:** Evaluate `Meta-Llama-3-8B-Instruct` without RAG.
+1. **Baseline Testing:** Evaluate `Qwen/Qwen2.5-3B-Instruct` without RAG.
 2. **Data Cleaning & Pre-processing:** Extract, deduplicate, and tag 10-K passages (`context` column) with company and year metadata; supplement gaps from SEC EDGAR if needed.
 3. **Embeddings & Indexing:** Generate dense embeddings over the 10-K passage corpus and build the vector index.
 4. **RAG & Guardrails:** Implement both basic RAG and company/year-filtered RAG with refusal guardrails.

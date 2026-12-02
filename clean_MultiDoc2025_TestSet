@@ -30,10 +30,88 @@ STRICT_2023_ONLY = True
 # True -> also drop test rows whose company(ies) have no 2023 passages in kaggle_clean.csv (those questions can't be answered by your knowledge base).
 DROP_UNCOVERED = False
 
+#True -> keep only questions about one company (drop rows with more than 2 companies
+SINGLE_COMPANY_ONLY = True
+
 # Columns used to cross-check the year -> deleted. The primary `year` column stays (= 2023 only).
 YEAR_CHECK_COLS = ["years_required", "is_cross_year"]
 
 SPLIT_NAMES = {"train", "val", "validation", "test"}
+
+#-----------------------------------------------------------
+# Company names (ticker -> official name as it appears in the 10-K reports)
+# This is what lets us put name into question.
+
+COMPANY_NAMES = {
+    # tech / communication
+    "AAPL": "Apple Inc.", "MSFT": "Microsoft Corporation", "GOOGL": "Alphabet Inc.", "GOOG": "Alphabet Inc.",
+    "AMZN": "Amazon.com, Inc.", "META": "Meta Platforms, Inc.", "NVDA": "NVIDIA Corporation", "TSLA": "Tesla, Inc.",
+    "AVGO": "Broadcom Inc.", "ORCL": "Oracle Corporation", "CRM": "Salesforce, Inc.", "ADBE": "Adobe Inc.",
+    "CSCO": "Cisco Systems, Inc.", "INTC": "Intel Corporation", "AMD": "Advanced Micro Devices, Inc.",
+    "QCOM": "QUALCOMM Incorporated", "TXN": "Texas Instruments Incorporated",
+    "IBM": "International Business Machines Corporation", "NFLX": "Netflix, Inc.",
+    "DIS": "The Walt Disney Company", "CMCSA": "Comcast Corporation", "T": "AT&T Inc.",
+    "VZ": "Verizon Communications Inc.", "TMUS": "T-Mobile US, Inc.",
+    # energy
+    "XOM": "Exxon Mobil Corporation", "CVX": "Chevron Corporation", "COP": "ConocoPhillips",
+    "EOG": "EOG Resources, Inc.", "OXY": "Occidental Petroleum Corporation", "MPC": "Marathon Petroleum Corporation",
+    "PSX": "Phillips 66", "VLO": "Valero Energy Corporation", "SLB": "Schlumberger Limited",
+    "KMI": "Kinder Morgan, Inc.", "WMB": "The Williams Companies, Inc.", "HAL": "Halliburton Company",
+    # consumer
+    "WMT": "Walmart Inc.", "KO": "The Coca-Cola Company", "PEP": "PepsiCo, Inc.", "PG": "The Procter & Gamble Company",
+    "COST": "Costco Wholesale Corporation", "MO": "Altria Group, Inc.", "PM": "Philip Morris International Inc.",
+    "CL": "Colgate-Palmolive Company", "MDLZ": "Mondelez International, Inc.", "KHC": "The Kraft Heinz Company",
+    "GIS": "General Mills, Inc.", "TGT": "Target Corporation", "HD": "The Home Depot, Inc.",
+    "LOW": "Lowe's Companies, Inc.", "MCD": "McDonald's Corporation", "SBUX": "Starbucks Corporation", "NKE": "NIKE, Inc.",
+    # healthcare
+    "UNH": "UnitedHealth Group Incorporated", "JNJ": "Johnson & Johnson", "PFE": "Pfizer Inc.",
+    "MRK": "Merck & Co., Inc.", "LLY": "Eli Lilly and Company", "ABBV": "AbbVie Inc.", "ABT": "Abbott Laboratories",
+    "TMO": "Thermo Fisher Scientific Inc.", "DHR": "Danaher Corporation", "BMY": "Bristol-Myers Squibb Company",
+    "AMGN": "Amgen Inc.", "GILD": "Gilead Sciences, Inc.", "MDT": "Medtronic plc", "CVS": "CVS Health Corporation",
+    "CI": "The Cigna Group",
+    # financials
+    "JPM": "JPMorgan Chase & Co.", "BAC": "Bank of America Corporation", "WFC": "Wells Fargo & Company",
+    "C": "Citigroup Inc.", "GS": "The Goldman Sachs Group, Inc.", "MS": "Morgan Stanley", "BLK": "BlackRock, Inc.",
+    "AXP": "American Express Company", "V": "Visa Inc.", "MA": "Mastercard Incorporated",
+    # industrials
+    "BA": "The Boeing Company", "RTX": "RTX Corporation", "LMT": "Lockheed Martin Corporation",
+    "GE": "General Electric Company", "CAT": "Caterpillar Inc.", "DE": "Deere & Company",
+    "HON": "Honeywell International Inc.", "MMM": "3M Company", "UPS": "United Parcel Service, Inc.",
+    "FDX": "FedEx Corporation", "UNP": "Union Pacific Corporation",
+    # materials
+    "APD": "Air Products and Chemicals, Inc.", "ECL": "Ecolab Inc.", "DD": "DuPont de Nemours, Inc.",
+    "LIN": "Linde plc", "SHW": "The Sherwin-Williams Company", "ALB": "Albemarle Corporation", "DOW": "Dow Inc.",
+    "NEM": "Newmont Corporation", "FCX": "Freeport-McMoRan Inc.",
+    # utilities / real estate
+    "NEE": "NextEra Energy, Inc.", "DUK": "Duke Energy Corporation", "SO": "The Southern Company",
+    "D": "Dominion Energy, Inc.", "AEP": "American Electric Power Company, Inc.", "ED": "Consolidated Edison, Inc.",
+    "EXC": "Exelon Corporation", "AMT": "American Tower Corporation", "CCI": "Crown Castle Inc.",
+    "PLD": "Prologis, Inc.", "EQIX": "Equinix, Inc.", "SPG": "Simon Property Group, Inc.",
+}
+
+#Other ways a question might refer to the company besides the official name and short form
+COMPANY_ALIASES = {
+    "GOOGL": ["Google"], 
+    "GOOG": ["Google"], 
+    "AMZN": ["Amazon"], 
+    "META": ["Meta", "Facebook"],
+    "JPM": ["JPMorgan", "JPMorganChase", "JPMorgan Chase"], 
+    "PM": ["Philip Morris", "PMI"],
+    "ED": ["Con Edison", "Consolidated Edison", "CECONY"], 
+    "DD": ["DuPont"], 
+    "BAC": ["Bank of America"],
+    "KO": ["Coca-Cola", "Coca Cola"], 
+    "LOW": ["Lowe's"], 
+    "MRK": ["Merck"], 
+    "CI": ["Cigna"],
+    "WMB": ["Williams"], 
+    "PG": ["Procter & Gamble", "P&G"], 
+    "SLB": ["Schlumberger", "SLB"],
+    "TMUS": ["T-Mobile"], 
+    "AXP": ["American Express"], 
+    "NEE": ["NextEra", "FPL"],
+}
+
 
 #------------------------------------
 # download (skipped if the files are already there)
@@ -136,7 +214,7 @@ if KAGGLE_CLEAN.exists():
     kg = pd.read_csv(KAGGLE_CLEAN)
     covered = set(kg.loc[kg["year"] == TARGET_YEAR, "ticker"].astype(str).str.upper())
     
-    has_docs = df["company"].map(lambda cs: all (c in covered for c in cs)) 
+    has_docs = df["company"].isin(covered)
     print(f"Test rows fully covered by Kaggle knowledge base {TARGET_YEAR} passages: {int(has_docs.sum())} / {len(df)}")
     
     missing = sorted({c for cs in df.loc[~has_docs, "companies"] for c in cs if c not in covered})

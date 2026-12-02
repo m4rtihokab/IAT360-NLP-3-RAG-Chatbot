@@ -202,7 +202,6 @@ def mentions_company(question: str, ticker: str) -> bool:
             return True
     return False
 
-
 def add_company_to_question(row) -> str:
     """Put 'Company Name (TICKER): ' in front of the question for every company it doesn't already name."""
     q = row["question"]
@@ -237,6 +236,14 @@ if STRICT_2023_ONLY:
     df = df[df["years_required"].map(only_target_year)]
     print(f"Dropped {before - len(df)} rows that also need another fiscal year")
 
+#___________________________________________________
+#filter: drop questions that involve more than one company
+#-------------------------------------------------------
+if SINGLE_COMPANY_ONLY:
+    before = len(df)
+    df = df[df["companies"].map(len) ==1]
+    print(f"Dropped {before - len(df)} rows that involve more than one company")
+
 #-------------------------------------------
 # Delete the year cross-check columns, keep the true/false flags
 #--------------------------------------------
@@ -251,6 +258,29 @@ df["question"] = df["question"].map(clean_text)
 df["answer"] = df["answer"].map(clean_text)
 df["company"] = df["company"].astype(str).str.strip().str.upper()
 df["companies"] = df["companies"].map(lambda cs: [str(c).strip().upper() for c in cs])
+
+#-------------------------------------------
+#put company name into the questioin so the bot can tell which company is being asked
+#--------------------------------------------
+
+
+df["question_original"] = df["question"]
+df["company_name"] = df["company"].map(lambda t: COMPANY_NAMES.get(t, t))
+
+unmapped = sorted(set(df["company"]) - set(COMPANY_NAMES))
+if unmapped:
+    print("Tickers with no name in COMPANY_NAMES (add them, ticker is used for now):", unmapped)
+
+had_name = df.apply(lambda r: mentions_company(r["question_original"], r["company"]), axis = 1)
+print(f"Questions that already name their company: {int(had_name.sum())} / {len(df)}")
+
+df["question"] = df.apply(add_company_to_question, axis = 1)
+
+has_name = df.apply(lambda r: mentions_company(r["question"], r["company"]), axis = 1)
+print(f"Questions that name their company after the merge: {int(has_name.sum())} / {len(df)}")
+assert has_name.all(), "Some questions still don't name their company"
+
+#-----------------------------------------------
 
 before = len(df)
 df = df.drop_duplicates(subset = ["question", "answer", "company", "year"]).reset_index(drop = True)
@@ -267,7 +297,7 @@ if KAGGLE_CLEAN.exists():
     has_docs = df["company"].isin(covered)
     print(f"Test rows fully covered by Kaggle knowledge base {TARGET_YEAR} passages: {int(has_docs.sum())} / {len(df)}")
     
-    missing = sorted({c for cs in df.loc[~has_docs, "companies"] for c in cs if c not in covered})
+    missing = sorted(set(df.loc[~has_docs, "company"]))
     print("Tickers needed by the test set but missing from Kaggle knowledge base:", missing)
 
     if DROP_UNCOVERED:
@@ -293,7 +323,9 @@ for c in bool_cols:
 
 assert (df["year"] == TARGET_YEAR).all()
 assert not any(c in df.columns for c in YEAR_CHECK_COLS)
-print(df.sample(min(5, len(df)), random_state=0)[["id", "question", "answer", "company", "year"]])
+
+pd.set_option("display.max_colwidth", 110)
+print(df.sample(min(5, len(df)), random_state=0)[["id", "question_original", "question", "company", "year"]])
 
 os.makedirs(OUT_DIR, exist_ok = True)
 

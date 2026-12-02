@@ -37,18 +37,17 @@
 1. **Baseline Testing:** Evaluate `Qwen2.5-3B-Instruct` without RAG.
 2. **Data Cleaning & Pre-processing:** Extract, deduplicate, and tag 10-K passages (`context` column) with company, alias and year metadata.
 3. **Embeddings & Indexing:** Generate dense embeddings over the 10-K passage corpus and build the vector index.
-4. **RAG & Guardrails:** Implement both basic RAG and company-filtered RAG with refusal guardrails.
-5. **Evaluation:** Compare No RAG vs. Basic RAG vs. Filtered RAG across the test sets.
+4. **RAG & Guardrails:** Implement company-filtered RAG with refusal guardrails.
+5. **Evaluation:** Compare No RAG vs. Filtered RAG across the test sets.
 6. **Deployment:** Deploy the model with the Hugging Face chat interface.
 
 ---
 
 ## Evaluation Plan
 
-- **Three-Way Comparison:**
+- **Comparison:**
   1. **No RAG** (base LLM only)
-  2. **Basic RAG** (standard similarity search)
-  3. **RAG with Company Filtering** (metadata pre-filtering + similarity search)
+  2. **RAG with Company Filtering** (metadata pre-filtering + similarity search)
 - **Test Sets (Analyzed Separately):**
   - **Kaggle Questions Sample:** Questions from the Kaggle dataset (not part of the knowledge base), guaranteed to be answerable from our passages.
   - **Multi-Doc-2025 Subset:** Benchmark questions matching the companies and fiscal year in our knowledge base.

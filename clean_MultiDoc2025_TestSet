@@ -158,12 +158,62 @@ if len(raw) != 2327:
 assert raw["id"].is_unique, "Duplicate ids after merging splits"
 
 #-----------------------------------------------
-# keep only the 2023 year rows and drop the rest
+# Keep only the 2023 year rows and drop the rest
 #------------------------------------------------
 
 def clean_text(s: str) -> str:
     """Collapse whitespace/newlines and trim."""
     return re.sub(r"\s+", " ", str(s)).strip()
+
+#-----------------------------------------------
+# Whole name company check + merge name into a question
+#-----------------------------------------------
+def _norm(s: str) -> str:
+    """Make curly apostrophes plain so Lowe's == Lowe's. """
+    return str(s).replace("\u2019", "'").replace("\u2018", "'")
+
+def name_variants(ticker: str) -> set:
+    """Full official name + short form (no 'Inc.', 'The', ...) + manual aliases."""
+    variants = set()
+    full = COMPANY_NAMES.get(ticker)
+    if full:
+        base = re.sub(r"^The\s+", "", full)
+        short = re.sub(r"[,\s]+(Inc\.?|Incorporated|Corporation|Corp\.?|Company|Ltd\.?|Limited|plc)$", "", base)
+        short = re.sub(r"\s+and$", "", short.rstrip(" &,"))
+        variants |= {full, base, short}
+    variants |= set(COMPANY_ALIASES.get(ticker, []))
+    return {_norm(v) for v in variants if v}
+
+def mentions_company(question: str, ticker: str) -> bool:
+    """
+    True only if the question contains the company's WHOLE name (or whole ticker) as a separate word.
+    - 'Apple' does not match inside 'Pineapple'
+    - 'ED' does not match inside 'needed'
+    - 'Target' (capitalised) does not match the ordinary word 'target'
+    (case-sensitive on purpose; the name must not touch another letter or digit on either side)
+    """
+    q = _norm(question)
+    for v in name_variants(ticker):
+        if re.search(rf"(?<!\w){re.escape(v)}(?!\w)", q):
+            return True
+    # tickers: 1-2 letter ones (T, GS, KO...) are too easy to match by accident, so rely on names for those
+    if ticker not in COMPANY_NAMES or len(ticker) >= 3:
+        if re.search(rf"(?<!\w){re.escape(ticker)}(?!\w)", q):
+            return True
+    return False
+
+
+def add_company_to_question(row) -> str:
+    """Put 'Company Name (TICKER): ' in front of the question for every company it doesn't already name."""
+    q = row["question"]
+    tickers = list(dict.fromkeys([row["company"]] + list(row["companies"])))
+    missing = [t for t in tickers if not mentions_company(q, t)]
+    if not missing:
+        return q
+    label = " and ".join(f"{COMPANY_NAMES[t]} ({t})" if t in COMPANY_NAMES else t for t in missing)
+    return f"{label}: {q}"
+
+#------------------------------------------------
 
 df = raw.copy()
 df["year"] = pd.to_numeric(df["year"], errors="coerce").astype("Int64")

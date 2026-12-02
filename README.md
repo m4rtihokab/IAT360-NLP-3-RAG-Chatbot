@@ -13,7 +13,7 @@
   - Because the model cannot cite sources natively and has a fixed pretrained knowledge cutoff, all answers are grounded in retrieved 10-K report passages.
 - **Metadata-Filtered Retrieval:**
   - **Passage-Level Search:** Searches raw 10-K report text rather than Q&A pairs, ensuring the model reasons over source documents instead of looking up pre-written answers.
-  - **Company Pre-Filtering:** Extracts the company from the user's query (matching company names and aliases such as "Apple" or "Facebook", or uppercase tickers such as "AAPL"), filters the knowledge base to that company, and then runs similarity search (all-MiniLM-L6-v2 embeddings, top 3 passages by cosine similarity).
+  - **Company Pre-Filtering:** Extracts the company from the user's query (matching company names and aliases such as "Apple" or "Facebook", or uppercase tickers such as "AAPL"), filters the knowledge base to that company (one company per question), and then runs similarity search (all-MiniLM-L6-v2 embeddings, top 3 passages by cosine similarity).
   - **Year & Out-of-Scope Handling:** Our knowledge base only covers fiscal year 2023, so questions about other years are answered with *"no information outside of fiscal year 2023"*. If the company is not found, the chatbot asks the user to enter a company name or ticker instead of guessing.
 - **Guardrails:**
   - Refuses investment advice (e.g., *"Should I buy this stock?"*).
@@ -51,7 +51,7 @@
 - **Test Sets (Analyzed Separately):**
   - **Kaggle Questions Sample:** Questions from the Kaggle dataset (not part of the knowledge base), guaranteed to be answerable from our passages.
   - **Multi-Doc-2025 Subset:** Benchmark questions matching the companies and fiscal year in our knowledge base.
-  - **Custom Test Set (~50 Questions):** Written by the team and analyzed separately to pinpoint failure modes. Includes yes/no questions, open-ended questions, paraphrased variations, 2023 comparisons between two companies, true/false claims, out-of-scope *"I don't know"* queries, and adversarial edge cases designed to provoke hallucinations (wrong years, fake numbers, uncovered companies, and investment advice).
+  - **Custom Test Set (~50 Questions):** Written by the team and analyzed separately to pinpoint failure modes. Includes yes/no questions, open-ended questions, paraphrased variations, true/false claims, out-of-scope *"I don't know"* queries, and adversarial edge cases designed to provoke hallucinations (wrong years, fake numbers, uncovered companies, and investment advice).
 - **Metrics & Error Analysis:**
   - **Binary Accuracy (True/False):** Whether the response matches the ground-truth answer.
   - **LLM-as-a-Judge:** Automated scoring by a separate evaluator model, [Flow-Judge-v0.1](https://huggingface.co/flowaicom/Flow-Judge-v0.1) (3.8B parameters, Apache 2.0), manually verified on a sample.
@@ -61,7 +61,7 @@
 
 ## Bias, Privacy & Ethical Considerations
 
-- **Scope & Coverage:** Limited to the 69 US companies in our 10-K corpus and to fiscal year 2023; does not cover smaller or international firms, other years, or year-over-year trends.
+- **Scope & Coverage:** Limited to the 69 US companies in our 10-K corpus and to fiscal year 2023; does not cover smaller or international firms, other years, year-over-year trends, or comparisons between two companies (the filter only handles one company per question).
 - **Hallucination Risk:** Mislabeling a false claim as *"Supported"* carries financial risk, which is why exact source citations and strict refusal guardrails are prioritized.
 - **Dataset Quality:** Some AI-generated Q&A pairs in the benchmark dataset may contain minor labeling errors despite expert review.
 - **Privacy & Disclaimer:** No user queries or personal financial holdings are stored. **ClaimCheck is for educational purposes only and does not constitute financial advice.**
